@@ -707,8 +707,7 @@ class _ParkingInfoPageState extends State<ParkingInfoPage>
                       opacity: 1.0,
                       duration: const Duration(seconds: 1),
                       child: Text(
-                        'Ce parking moderne offre une solution de stationnement sécurisée et pratique au cœur de la ville. Avec ses équipements de pointe et sa surveillance 24h/24, vous pouvez garer votre véhicule en toute tranquillité. L\'emplacement stratégique permet un accès facile aux principales attractions et zones commerciales de la région.',
-                        style: TextStyle(
+'This modern parking facility offers a secure and convenient parking solution in the heart of the city. With its state-of-the-art equipment and 24/7 surveillance, you can park your vehicle with complete peace of mind. The strategic location allows easy access to the main attractions and commercial areas of the region.',                        style: TextStyle(
                           fontSize: 15,
                           height: 1.7,
                           color: Colors.grey.shade700,

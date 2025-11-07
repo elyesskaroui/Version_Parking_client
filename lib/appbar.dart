@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:openstreetmap/MyBooking.dart';
+import 'package:flutter/services.dart';
 import 'package:openstreetmap/Profil.dart';
-import 'package:openstreetmap/main.dart'; // Your MapScreen
-// import 'package:openstreetmap/booking.dart'; // Import your Booking screen
-import 'package:openstreetmap/chat.dart'; // Import your Chat screen  
-// import 'package:openstreetmap/profile.dart'; // Import your Profile screen
+import 'package:openstreetmap/main.dart';
+import 'package:openstreetmap/TimerScreen.dart';
+import 'Tichket.dart';
 
 class CustomAppBar extends StatefulWidget {
   const CustomAppBar({super.key});
@@ -13,225 +12,78 @@ class CustomAppBar extends StatefulWidget {
   State<CustomAppBar> createState() => _CustomAppBarState();
 }
 
-class _CustomAppBarState extends State<CustomAppBar>
-    with TickerProviderStateMixin {
+class _CustomAppBarState extends State<CustomAppBar> {
   int _selectedIndex = 0;
-  late List<AnimationController> _animationControllers;
-  late List<Animation<double>> _scaleAnimations;
-  late List<Animation<Color?>> _colorAnimations;
 
-  final List<String> titles = [
-    'Location',
-    'Booking',
-    'Chat',
-    'Profile'
+  final List<NavItem> _navItems = [
+    NavItem(icon: Icons.location_on, label: 'Location'),
+    NavItem(icon: Icons.timer, label: 'Timer'),
+    NavItem(icon: Icons.confirmation_number, label: 'Ticket'),
+    NavItem(icon: Icons.person_outline, label: 'Profile'),
   ];
 
-  final List<IconData> icons = [
-    Icons.location_on_rounded,
-    Icons.local_parking_rounded,
-    Icons.chat_bubble_rounded,
-    Icons.person_rounded,
-  ];
-
-  final List<Widget> screens = [
-    const MapScreen(), // Your existing map screen
-    const BookingScreen(bookingData: null), // Replace with your Booking screen bookingData
-    const ParkingAiChatScreen(parkingData: null), // Fixed: explicitly pass null for parkingData ParkingAiChatScreen
-    const  ProfileScreen (profilData: 'Profile'), // Replace with your Profile screen
-  ];
+  late final List<Widget> _screens;
 
   @override
   void initState() {
     super.initState();
-    
-    // Initialize animation controllers for each tab
-    _animationControllers = List.generate(
-      titles.length,
-      (index) => AnimationController(
-        duration: const Duration(milliseconds: 200),
-        vsync: this,
+    _screens = [
+      const MapScreen(),
+      const TimerScreen(
+        parkingName: 'Parking Session',
+        pricePerHour: 1.0,
+        vehicleName: 'Your Vehicle',
       ),
-    );
-
-    // Initialize scale animations
-    _scaleAnimations = _animationControllers
-        .map((controller) => Tween<double>(
-              begin: 1.0,
-              end: 1.2,
-            ).animate(CurvedAnimation(
-              parent: controller,
-              curve: Curves.elasticOut,
-            )))
-        .toList();
-
-    // Initialize color animations
-    _colorAnimations = _animationControllers
-        .map((controller) => ColorTween(
-              begin: Colors.grey.shade600,
-              end: const Color(0xFFFFB800),
-            ).animate(CurvedAnimation(
-              parent: controller,
-              curve: Curves.easeInOut,
-            )))
-        .toList();
-
-    // Start animation for the first tab
-    _animationControllers[0].forward();
-  }
-
-  @override
-  void dispose() {
-    for (var controller in _animationControllers) {
-      controller.dispose();
-    }
-    super.dispose();
+      Tichket(
+        ticketId: 'TKT-${DateTime.now().millisecondsSinceEpoch}',
+        parkingZone: 'Zone A - Downtown Parking',
+        vehicleNumber: 'TN 1234 ABC',
+        startTime: DateTime.now(),
+        durationMinutes: 60,
+      ),
+      const ProfileScreen(profilData: 'Profile'),
+    ];
   }
 
   void _onItemTapped(int index) {
     if (_selectedIndex != index) {
-      // Stop current animation
-      _animationControllers[_selectedIndex].reverse();
-      
-      setState(() {
-        _selectedIndex = index;
-      });
-      
-      // Start new animation
-      _animationControllers[index].forward();
+      HapticFeedback.lightImpact();
+      setState(() => _selectedIndex = index);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey.shade50,
       body: IndexedStack(
         index: _selectedIndex,
-        children: screens,
+        children: _screens,
       ),
       bottomNavigationBar: Container(
-        height: 90,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white,
-              Colors.grey.shade50,
-            ],
-          ),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(25),
-            topRight: Radius.circular(25),
-          ),
+          color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withOpacity(0.08),
               blurRadius: 20,
-              spreadRadius: 0,
-              offset: const Offset(0, -5),
+              offset: const Offset(0, -4),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(25),
-            topRight: Radius.circular(25),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: List.generate(titles.length, (index) {
-              final bool isSelected = _selectedIndex == index;
-              
-              return Expanded(
-                child: GestureDetector(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: List.generate(_navItems.length, (index) {
+                return _NavBarItem(
+                  item: _navItems[index],
+                  isSelected: _selectedIndex == index,
                   onTap: () => _onItemTapped(index),
-                  child: Container(
-                    height: double.infinity,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedBuilder(
-                          animation: _animationControllers[index],
-                          builder: (context, child) {
-                            return Transform.scale(
-                              scale: _scaleAnimations[index].value,
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: isSelected
-                                      ? LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [
-                                            const Color(0xFFFFB800).withOpacity(0.2),
-                                            const Color(0xFFFF9500).withOpacity(0.3),
-                                          ],
-                                        )
-                                      : null,
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: const Color(0xFFFFB800).withOpacity(0.3),
-                                            blurRadius: 12,
-                                            spreadRadius: 2,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: Icon(
-                                  icons[index],
-                                  size: 26,
-                                  color: _colorAnimations[index].value,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 4),
-                        AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 200),
-                          style: TextStyle(
-                            fontSize: isSelected ? 12 : 11,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected 
-                                ? const Color(0xFFFF9500)
-                                : Colors.grey.shade600,
-                            letterSpacing: 0.3,
-                          ),
-                          child: Text(titles[index]),
-                        ),
-                        if (isSelected)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.elasticOut,
-                            margin: const EdgeInsets.only(top: 4),
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [
-                                  const Color(0xFFFFB800),
-                                  const Color(0xFFFF9500),
-                                ],
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFFFFB800).withOpacity(0.6),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
       ),
@@ -239,106 +91,124 @@ class _CustomAppBarState extends State<CustomAppBar>
   }
 }
 
-// Placeholder screen widget (replace with your actual screens)
-class PlaceholderScreen extends StatelessWidget {
-  final String title;
-  
-  const PlaceholderScreen({
-    super.key,
-    required this.title,
+class _NavBarItem extends StatelessWidget {
+  final NavItem item;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _NavBarItem({
+    required this.item,
+    required this.isSelected,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: const Color(0xFFFFB800),
-        foregroundColor: Colors.white,
-        elevation: 4,
-        shadowColor: const Color(0xFFFFB800).withOpacity(0.3),
-        centerTitle: true,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFFFB800),
-                Color(0xFFFF9500),
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          splashColor: const Color(0xFFFFB800).withOpacity(0.1),
+          highlightColor: const Color(0xFFFFB800).withOpacity(0.05),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            decoration: BoxDecoration(
+              color: isSelected 
+                  ? const Color(0xFFFFB800).withOpacity(0.12)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Indicateur supérieur
+                TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  tween: Tween(begin: 0.0, end: isSelected ? 1.0 : 0.0),
+                  builder: (context, value, child) {
+                    return Container(
+                      height: 2,
+                      width: 16 * value,
+                      margin: const EdgeInsets.only(bottom: 4),
+                      decoration: BoxDecoration(
+                        color: Color.lerp(
+                          Colors.transparent,
+                          const Color(0xFFFFB800),
+                          value,
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    );
+                  },
+                ),
+                
+                // Icône sans badge
+                TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  tween: Tween(begin: 1.0, end: isSelected ? 1.1 : 1.0),
+                  builder: (context, scale, child) {
+                    return Transform.scale(
+                      scale: scale,
+                      child: Icon(
+                        item.icon,
+                        size: 22,
+                        color: isSelected 
+                            ? const Color(0xFFFFB800) 
+                            : Colors.grey.shade600,
+                      ),
+                    );
+                  },
+                ),
+                
+                const SizedBox(height: 4),
+                
+                // Label avec animation fluide
+                TweenAnimationBuilder<double>(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeInOut,
+                  tween: Tween(begin: 0.0, end: isSelected ? 1.0 : 0.0),
+                  builder: (context, value, child) {
+                    return Text(
+                      item.label,
+                      style: TextStyle(
+                        fontSize: 9.5 + (0.5 * value),
+                        fontWeight: FontWeight.lerp(
+                          FontWeight.w500,
+                          FontWeight.w600,
+                          value,
+                        ),
+                        color: Color.lerp(
+                          Colors.grey.shade600,
+                          const Color(0xFFFFB800),
+                          value,
+                        ),
+                        letterSpacing: 0.3,
+                        height: 1.2,
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
         ),
       ),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              const Color(0xFFFFB800).withOpacity(0.1),
-              Colors.white,
-            ],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(30),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFFFB800),
-                      Color(0xFFFF9500),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFFB800).withOpacity(0.3),
-                      blurRadius: 20,
-                      spreadRadius: 5,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  title == 'Booking' ? Icons.local_parking_rounded :
-                  title == 'Chat' ? Icons.chat_bubble_rounded :
-                  Icons.person_rounded,
-                  size: 60,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 30),
-              Text(
-                '$title Screen',
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFF9500),
-                ),
-              ),
-              const SizedBox(height: 15),
-              Text(
-                'This is the $title page content',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey.shade600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
+}
+
+class NavItem {
+  final IconData icon;
+  final String label;
+
+  NavItem({
+    required this.icon, 
+    required this.label,
+  });
 }

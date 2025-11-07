@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:openstreetmap/detail.dart';
+import 'package:openstreetmap/TimerScreen.dart';
 
 class VehicleSelectionScreen extends StatefulWidget {
   @override
@@ -12,23 +12,30 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
   // Controllers pour les champs de texte
   final TextEditingController _vehicleNameController = TextEditingController();
   final TextEditingController _plateNumberController = TextEditingController();
+  
+  // Country selection
+  String _selectedCountryCode = 'TN';
+  String _selectedCountryFlag = '🇹🇳';
 
   final List<Vehicle> vehicles = [
     Vehicle(
       name: 'Toyota Corolla',
-      plateNumber: 'HG4676FH',
+      plateNumber: 'AA-123-BB',
+      countryFlag: '🇹🇳',
       color: Colors.orange,
       isSelected: true,
     ),
     Vehicle(
       name: 'For F-series',
       plateNumber: 'HG4676FH',
+      countryFlag: '🇫🇷',
       color: Colors.blue,
       isSelected: false,
     ),
     Vehicle(
       name: 'Kia EV6',
       plateNumber: 'HG4676FH',
+      countryFlag: '🇩🇪',
       color: Colors.green,
       isSelected: false,
     ),
@@ -44,6 +51,406 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
     Colors.teal,
     Colors.amber,
     Colors.indigo,
+  ];
+  
+  // Liste des pays avec drapeaux et styles de plaques
+  final List<Map<String, dynamic>> countries = [
+    {
+      'code': 'TN',
+      'name': 'Tunisia',
+      'flag': '🇹🇳',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFFE70013),
+        'pattern': 'TUN',
+      }
+    },
+    {
+      'code': 'FR',
+      'name': 'France',
+      'flag': '🇫🇷',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF003399),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'DE',
+      'name': 'Germany',
+      'flag': '🇩🇪',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'IT',
+      'name': 'Italy',
+      'flag': '🇮🇹',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'ES',
+      'name': 'Spain',
+      'flag': '🇪🇸',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'GB',
+      'name': 'United Kingdom',
+      'flag': '🇬🇧',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFDD00),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'UK',
+      }
+    },
+    {
+      'code': 'US',
+      'name': 'United States',
+      'flag': '🇺🇸',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF003399),
+        'borderColor': Color(0xFFB22234),
+        'leftBand': Color(0xFF3C3B6E),
+        'pattern': 'USA',
+      }
+    },
+    {
+      'code': 'CA',
+      'name': 'Canada',
+      'flag': '🇨🇦',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFFFF0000),
+        'borderColor': Color(0xFFFF0000),
+        'leftBand': Color(0xFFFF0000),
+        'pattern': 'CAN',
+      }
+    },
+    {
+      'code': 'MA',
+      'name': 'Morocco',
+      'flag': '🇲🇦',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFC1272D),
+        'leftBand': Color(0xFFC1272D),
+        'pattern': 'MA',
+      }
+    },
+    {
+      'code': 'DZ',
+      'name': 'Algeria',
+      'flag': '🇩🇿',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF006233),
+        'leftBand': Color(0xFF006233),
+        'pattern': 'DZ',
+      }
+    },
+    {
+      'code': 'SA',
+      'name': 'Saudi Arabia',
+      'flag': '🇸🇦',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF165B33),
+        'leftBand': Color(0xFF165B33),
+        'pattern': 'KSA',
+      }
+    },
+    {
+      'code': 'AE',
+      'name': 'UAE',
+      'flag': '🇦🇪',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFFF0000),
+        'leftBand': Color(0xFF00732F),
+        'pattern': 'UAE',
+      }
+    },
+    {
+      'code': 'EG',
+      'name': 'Egypt',
+      'flag': '🇪🇬',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFCE1126),
+        'leftBand': Color(0xFF000000),
+        'pattern': 'EGY',
+      }
+    },
+    {
+      'code': 'LY',
+      'name': 'Libya',
+      'flag': '🇱🇾',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF239E46),
+        'leftBand': Color(0xFFE70013),
+        'pattern': 'LY',
+      }
+    },
+    {
+      'code': 'TR',
+      'name': 'Turkey',
+      'flag': '🇹🇷',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFE30A17),
+        'leftBand': Color(0xFF0052B4),
+        'pattern': 'TR',
+      }
+    },
+    {
+      'code': 'JP',
+      'name': 'Japan',
+      'flag': '🇯🇵',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF006400),
+        'borderColor': Color(0xFF006400),
+        'leftBand': Color(0xFFBC002D),
+        'pattern': 'JP',
+      }
+    },
+    {
+      'code': 'CN',
+      'name': 'China',
+      'flag': '🇨🇳',
+      'plateStyle': {
+        'bgColor': Color(0xFF0052B4),
+        'textColor': Color(0xFFFFFFFF),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFFDE2910),
+        'pattern': 'CHN',
+      }
+    },
+    {
+      'code': 'BE',
+      'name': 'Belgium',
+      'flag': '🇧🇪',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFFE30613),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'CH',
+      'name': 'Switzerland',
+      'flag': '🇨🇭',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFFF0000),
+        'leftBand': Color(0xFFFF0000),
+        'pattern': 'CH',
+      }
+    },
+    {
+      'code': 'NL',
+      'name': 'Netherlands',
+      'flag': '🇳🇱',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFDD00),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF000000),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'AT',
+      'name': 'Austria',
+      'flag': '🇦🇹',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFED2939),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'SE',
+      'name': 'Sweden',
+      'flag': '🇸🇪',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF006AA7),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'LR',
+      'name': 'Liberia',
+      'flag': '🇱🇷',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFBF0A30),
+        'leftBand': Color(0xFF002868),
+        'pattern': 'LR',
+      }
+    },
+    {
+      'code': 'NO',
+      'name': 'Norway',
+      'flag': '🇳🇴',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFEF2B2D),
+        'leftBand': Color(0xFF002868),
+        'pattern': 'N',
+      }
+    },
+    {
+      'code': 'DK',
+      'name': 'Denmark',
+      'flag': '🇩🇰',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFFC60C30),
+        'borderColor': Color(0xFFC60C30),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'PL',
+      'name': 'Poland',
+      'flag': '🇵🇱',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFFDC143C),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'PT',
+      'name': 'Portugal',
+      'flag': '🇵🇹',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF006600),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'GR',
+      'name': 'Greece',
+      'flag': '🇬🇷',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF0D5EAF),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'IE',
+      'name': 'Ireland',
+      'flag': '🇮🇪',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF169B62),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'FI',
+      'name': 'Finland',
+      'flag': '🇫🇮',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF003580),
+        'leftBand': Color(0xFF003399),
+        'pattern': 'EU',
+      }
+    },
+    {
+      'code': 'BR',
+      'name': 'Brazil',
+      'flag': '🇧🇷',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF009739),
+        'leftBand': Color(0xFF002776),
+        'pattern': 'BR',
+      }
+    },
+    {
+      'code': 'MX',
+      'name': 'Mexico',
+      'flag': '🇲🇽',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF006847),
+        'leftBand': Color(0xFFCE1126),
+        'pattern': 'MEX',
+      }
+    },
+    {
+      'code': 'AU',
+      'name': 'Australia',
+      'flag': '🇦🇺',
+      'plateStyle': {
+        'bgColor': Color(0xFFFFFFFF),
+        'textColor': Color(0xFF000000),
+        'borderColor': Color(0xFF00008B),
+        'leftBand': Color(0xFF00008B),
+        'pattern': 'AUS',
+      }
+    },
   ];
 
   @override
@@ -133,13 +540,22 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                           color: Colors.black87,
                         ),
                       ),
-                      subtitle: Text(
-                        vehicle.plateNumber,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                          fontWeight: FontWeight.w400,
-                        ),
+                      subtitle: Row(
+                        children: [
+                          Text(
+                            vehicle.countryFlag,
+                            style: TextStyle(fontSize: 18),
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            vehicle.plateNumber,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey[600],
+                              fontWeight: FontWeight.w400,
+                            ),
+                          ),
+                        ],
                       ),
                       trailing: isSelected
                           ? Container(
@@ -238,11 +654,20 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
               child: ElevatedButton(
                 onPressed: selectedVehicle != null
                     ? () {
-                        // Navigation vers ParkingDetailScreen
+                        // Trouver le véhicule sélectionné
+                        final selectedVehicleObj = vehicles.firstWhere(
+                          (v) => v.name == selectedVehicle,
+                        );
+                        
+                        // Navigation vers TimerScreen avec démarrage automatique
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => ParkingDetailScreen(),
+                            builder: (context) => TimerScreen(
+                              parkingName: 'Parking Session',
+                              pricePerHour: 1.0,
+                              vehicleName: selectedVehicleObj.name,
+                            ),
                           ),
                         );
                       }
@@ -276,117 +701,384 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
     // Vider les champs avant d'afficher le dialog
     _vehicleNameController.clear();
     _plateNumberController.clear();
+    // Reset au pays par défaut
+    _selectedCountryCode = 'TN';
+    _selectedCountryFlag = '🇹🇳';
     
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+      builder: (context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setModalState) {
+          return Container(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Handle bar
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 20),
+                  Text(
+                    'Add New Vehicle',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  SizedBox(height: 20),
+                  TextField(
+                    controller: _vehicleNameController,
+                    decoration: InputDecoration(
+                      labelText: 'Vehicle Name',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.orange),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 16),
+                  // Preview de la plaque d'immatriculation
+                  Center(
+                    child: _buildLicensePlatePreview(),
+                  ),
+                  SizedBox(height: 16),
+                  // Plate Number avec sélecteur de pays
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey[300]!),
+                    ),
+                    child: Row(
+                      children: [
+                        // Country Selector
+                        InkWell(
+                          onTap: () {
+                            _showCountrySelector();
+                            // Mettre à jour l'état du modal après sélection
+                            Future.delayed(Duration(milliseconds: 100), () {
+                              setModalState(() {});
+                            });
+                          },
+                          child: Container(
+                            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                            decoration: BoxDecoration(
+                              color: Colors.grey[50],
+                              borderRadius: BorderRadius.only(
+                                topLeft: Radius.circular(12),
+                                bottomLeft: Radius.circular(12),
+                              ),
+                              border: Border(
+                                right: BorderSide(color: Colors.grey[300]!),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Text(
+                                  _selectedCountryFlag,
+                                  style: TextStyle(fontSize: 24),
+                                ),
+                                SizedBox(width: 4),
+                                Icon(Icons.arrow_drop_down, color: Colors.grey[600]),
+                              ],
+                            ),
+                          ),
+                        ),
+                        // Plate Number Input
+                        Expanded(
+                          child: TextField(
+                            controller: _plateNumberController,
+                            onChanged: (value) {
+                              setModalState(() {});
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Plate Number',
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                              focusedBorder: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(
+                            'Cancel',
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            _addNewVehicle();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                          ),
+                          child: Text(
+                            'Add Vehicle',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+  
+  // Widget pour afficher l'aperçu de la plaque d'immatriculation
+  Widget _buildLicensePlatePreview() {
+    final selectedCountry = countries.firstWhere(
+      (country) => country['code'] == _selectedCountryCode,
+      orElse: () => countries[0],
+    );
+    
+    final plateStyle = selectedCountry['plateStyle'] as Map<String, dynamic>;
+    final plateText = _plateNumberController.text.isEmpty 
+        ? 'ABC 1234' 
+        : _plateNumberController.text;
+    
+    return Container(
+      width: 280,
+      height: 80,
+      decoration: BoxDecoration(
+        color: plateStyle['bgColor'] as Color,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: plateStyle['borderColor'] as Color,
+          width: 3,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          // Bande gauche avec drapeau (style EU ou autre)
+          Container(
+            width: 45,
+            decoration: BoxDecoration(
+              color: plateStyle['leftBand'] as Color,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(5),
+                bottomLeft: Radius.circular(5),
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  selectedCountry['flag'] as String,
+                  style: TextStyle(fontSize: 28),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  plateStyle['pattern'] as String,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Numéro de plaque
+          Expanded(
+            child: Center(
+              child: Text(
+                plateText,
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                  color: plateStyle['textColor'] as Color,
+                  letterSpacing: 2,
+                  fontFamily: 'monospace',
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  void _showCountrySelector() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => Container(
+        height: MediaQuery.of(context).size.height * 0.7,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Handle bar
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+        child: Column(
+          children: [
+            // Handle bar
+            Container(
+              margin: EdgeInsets.only(top: 12, bottom: 8),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
               ),
-              SizedBox(height: 20),
-              Text(
-                'Add New Vehicle',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
-                ),
-              ),
-              SizedBox(height: 20),
-              TextField(
-                controller: _vehicleNameController,
-                decoration: InputDecoration(
-                  labelText: 'Vehicle Name',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.orange),
-                  ),
-                ),
-              ),
-              SizedBox(height: 16),
-              TextField(
-                controller: _plateNumberController,
-                decoration: InputDecoration(
-                  labelText: 'Plate Number',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.orange),
-                  ),
-                ),
-              ),
-              SizedBox(height: 24),
-              Row(
+            ),
+            // Title
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
                 children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(
-                        'Cancel',
-                        style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        _addNewVehicle();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: Text(
-                        'Add Vehicle',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                  Icon(Icons.public, color: Colors.orange),
+                  SizedBox(width: 8),
+                  Text(
+                    'Select Country',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black87,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            Divider(height: 1),
+            // Countries List
+            Expanded(
+              child: ListView.builder(
+                itemCount: countries.length,
+                padding: EdgeInsets.symmetric(vertical: 8),
+                itemBuilder: (context, index) {
+                  final country = countries[index];
+                  final isSelected = _selectedCountryCode == country['code'];
+                  
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _selectedCountryCode = country['code']!;
+                        _selectedCountryFlag = country['flag']!;
+                      });
+                      Navigator.pop(context);
+                    },
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isSelected ? Colors.orange.withOpacity(0.1) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected ? Colors.orange : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            country['flag']!,
+                            style: TextStyle(fontSize: 32),
+                          ),
+                          SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  country['name']!,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                                Text(
+                                  country['code']!,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (isSelected)
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: Colors.orange,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.check,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -413,6 +1105,7 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
     Vehicle newVehicle = Vehicle(
       name: _vehicleNameController.text.trim(),
       plateNumber: _plateNumberController.text.trim(),
+      countryFlag: _selectedCountryFlag,
       color: newVehicleColor,
       isSelected: false,
     );
@@ -438,12 +1131,14 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
 class Vehicle {
   final String name;
   final String plateNumber;
+  final String countryFlag;
   final Color color;
   bool isSelected;
 
   Vehicle({
     required this.name,
     required this.plateNumber,
+    required this.countryFlag,
     required this.color,
     this.isSelected = false,
   });

@@ -1194,7 +1194,7 @@ class _BookingScreenState extends State<BookingScreen>
 class TimerDialog extends StatefulWidget {
   final BookingItem booking;
 
-  const TimerDialog({Key? key, required this.booking}) : super(key: key);
+  const TimerDialog({Key? key, required this.booking, required String parkingName, required double pricePerHour, required String vehicleName, required bool autoStart}) : super(key: key);
 
   @override
   State<TimerDialog> createState() => _TimerDialogState();
@@ -1644,7 +1644,7 @@ class _TimerDialogState extends State<TimerDialog>
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '${(_elapsedSeconds / 3600 * widget.booking.pricePerHour).toStringAsFixed(2)} AED',
+                                    '${(_elapsedSeconds / 3600 * widget.booking.pricePerHour).toStringAsFixed(2)} DT',
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,

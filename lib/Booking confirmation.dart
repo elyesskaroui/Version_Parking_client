@@ -400,7 +400,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
     final selectedDate = widget.bookingData['date'] as DateTime?;
     final selectedSlot = widget.bookingData['selectedSlot'] ?? 'B1';
     final selectedFloor = widget.bookingData['selectedFloor'] ?? 1;
-    final vehicleName = widget.bookingData['vehicleName'] ?? 'Toyota Corolla (HJ4562Hk)';
+    final vehicleName = widget.bookingData['vehicleName'] ?? 'Mercedes Cla';
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -478,7 +478,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
                   'Vehicle',
                   vehicleName,
                   const Color(0xFF8B5CF6),
-                ),
+                ), 
               ),
             ],
           ),
@@ -981,8 +981,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
       ),
     );
   }
-
-  void _showParkingTicket() {
+void _showParkingTicket() {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -996,7 +995,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   }
 
   String _formatDate(DateTime? date) {
-    if (date == null) return 'April 16, 2022';
+    if (date == null) return 'October 1, 2025';
     
     final months = [
       '', 'January', 'February', 'March', 'April', 'May', 'June',
@@ -1007,7 +1006,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen>
   }
 
   String _formatTimeRange(TimeOfDay? start, TimeOfDay? end) {
-    if (start == null || end == null) return '09:00 AM - 01:00 PM';
+    if (start == null || end == null) return '05:00 AM - 10:00 PM';
     
     String formatTime(TimeOfDay time) {
       final hour = time.hourOfPeriod;
@@ -1293,9 +1292,9 @@ class _ParkingTicketScreenState extends State<ParkingTicketScreen>
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(child: _buildTicketField('Date', 'April 16, 2022', Icons.calendar_today_outlined)),
+                    Expanded(child: _buildTicketField('Date', 'October 1, 2025', Icons.calendar_today_outlined)),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildTicketField('Duration', '${widget.totalAmount ~/ 5} hours', Icons.access_time_outlined)),
+                    Expanded(child: _buildTicketField('Duration', '5 hours', Icons.access_time_outlined)),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -1303,17 +1302,17 @@ class _ParkingTicketScreenState extends State<ParkingTicketScreen>
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(child: _buildTicketField('Vehicle', 'Toyota Corolla (HJ4562Hk)', Icons.directions_car_outlined)),
+                    Expanded(child: _buildTicketField('Vehicle', 'Mercedes Cla', Icons.directions_car_outlined)),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildTicketField('Slot', '${widget.bookingData['selectedFloor'] ?? 1}F-${widget.bookingData['selectedSlot'] ?? 'B1'}', Icons.local_parking_outlined)),
+                    Expanded(child: _buildTicketField('Slot', 'Floor 3 - A1', Icons.local_parking_outlined)),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Expanded(child: _buildTicketField('Time', _getTimeRange(), Icons.schedule_outlined)),
+                    Expanded(child: _buildTicketField('Time', '05:00 AM - 10:00 PM', Icons.schedule_outlined)),
                     const SizedBox(width: 16),
-                    Expanded(child: _buildTicketField('Total', '\${widget.totalAmount.toInt()}', Icons.attach_money_outlined)),
+                    Expanded(child: _buildTicketField('Total', '\$25', Icons.attach_money_outlined)),
                   ],
                 ),
               ],
@@ -1341,7 +1340,7 @@ class _ParkingTicketScreenState extends State<ParkingTicketScreen>
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Payment Confirmed: \${widget.totalAmount.toInt()} via ${widget.paymentMethod}',
+                    'Payment Confirmed: \$25 via ${widget.paymentMethod}',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -1573,24 +1572,5 @@ class _ParkingTicketScreenState extends State<ParkingTicketScreen>
 
   String _generateTicketId() {
     return 'TK${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}';
-  }
-
-  String _getTimeRange() {
-    final startTime = widget.bookingData['startTime'] as TimeOfDay?;
-    final endTime = widget.bookingData['endTime'] as TimeOfDay?;
-    
-    if (startTime == null || endTime == null) {
-      return '09:00 AM - 01:00 PM';
-    }
-    
-    String formatTime(TimeOfDay time) {
-      final hour = time.hourOfPeriod;
-      final minute = time.minute.toString().padLeft(2, '0');
-      final period = time.period == DayPeriod.am ? 'AM' : 'PM';
-      final displayHour = hour == 0 ? 12 : hour;
-      return '$displayHour:$minute $period';
-    }
-    
-    return '${formatTime(startTime)} - ${formatTime(endTime)}';
   }
 }

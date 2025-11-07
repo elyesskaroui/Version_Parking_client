@@ -6,8 +6,14 @@ import 'package:http/http.dart' as http;
 import 'package:openstreetmap/VehicleSelections.dart';
 import 'package:openstreetmap/appbar.dart';
 import 'dart:convert';
+import 'dart:async';
+import 'dart:math';
 
-import 'package:openstreetmap/info.dart';
+import 'package:openstreetmap/info.dart' as info;
+import 'package:openstreetmap/models/parking_model.dart';
+import 'package:openstreetmap/zone_selector.dart';
+import 'package:openstreetmap/zone_detail.dart';
+import 'package:openstreetmap/towing_integration_example.dart'; // 🚗 Système de Remorquage
 
 void main() {
   runApp(const MyApp());
@@ -82,88 +88,6 @@ class NavigationStep {
 }
 
 
-
-  Widget _buildInfoCard({
-    required String title,
-    required IconData icon,
-    required Color color,
-    required List<Widget> children,
-  }) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 10,
-            spreadRadius: 1,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(icon, color: color, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey.shade600,
-            ),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
@@ -183,6 +107,29 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   String statusMessage = 'Obtention de votre position...';
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
+  bool followUserLocation = true; // Suivi automatique de la position
+  
+  // Variables pour le suivi en temps réel
+  double currentSpeed = 0.0; // km/h
+  double currentHeading = 0.0; // degrés
+  double totalDistance = 0.0; // mètres
+  LatLng? previousLocation;
+  
+  // Variables pour la simulation GPS
+  Timer? _simulationTimer;
+  bool isSimulating = false;
+  int simulationStep = 0; // Étape actuelle de la simulation
+  
+  // Trajet simulé : Ghazala → Ariana (points GPS réels)
+  final List<LatLng> simulatedRoute = [
+    LatLng(36.8990, 10.2700), // Ghazala (départ)
+    LatLng(36.8950, 10.2650), // Vers Marsa
+    LatLng(36.8900, 10.2600), // Marsa Centre
+    LatLng(36.8850, 10.2500), // Gammarth
+    LatLng(36.8800, 10.2400), // Vers Ariana
+    LatLng(36.8750, 10.2300), // Proche Ariana
+    LatLng(36.8700, 10.2200), // Ariana Centre (arrivée)
+  ];
 
   @override
   void initState() {
@@ -205,8 +152,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   }
 
   @override
+  @override
   void dispose() {
     _pulseController.dispose();
+    _simulationTimer?.cancel();
     super.dispose();
   }
 
@@ -263,9 +212,35 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
       location.onLocationChanged.listen((LocationData newLocation) {
         if (mounted) {
+          // Calculer la distance parcourue
+          if (previousLocation != null && currentLocation != null) {
+            final distance = _calculateDistance(
+              previousLocation!,
+              LatLng(currentLocation!.latitude!, currentLocation!.longitude!),
+            );
+            totalDistance += distance;
+          }
+          
           setState(() {
+            previousLocation = currentLocation != null 
+                ? LatLng(currentLocation!.latitude!, currentLocation!.longitude!)
+                : null;
             currentLocation = newLocation;
+            
+            // Mettre à jour la vitesse (convertir m/s en km/h)
+            currentSpeed = (newLocation.speed ?? 0) * 3.6;
+            // Mettre à jour la direction
+            currentHeading = newLocation.heading ?? 0;
+            
             _updateCurrentLocationMarker();
+            
+            // Suivre automatiquement la position si activé
+            if (followUserLocation) {
+              mapController.move(
+                LatLng(newLocation.latitude!, newLocation.longitude!),
+                mapController.camera.zoom,
+              );
+            }
           });
         }
       });
@@ -273,20 +248,10 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     } catch (e) {
       print('Erreur de localisation détaillée: $e');
       
+      // Afficher un message simple sans popup
       setState(() {
-        currentLocation = LocationData.fromMap({
-          'latitude': 36.8065,
-          'longitude': 10.1815,
-          'accuracy': 0.0,
-          'altitude': 0.0,
-          'speed': 0.0,
-          'speed_accuracy': 0.0,
-          'heading': 0.0,
-          'time': DateTime.now().millisecondsSinceEpoch.toDouble(),
-        });
         isLoadingLocation = false;
-        statusMessage = 'Position par défaut utilisée (Tunis)';
-        _updateCurrentLocationMarker();
+        statusMessage = 'Position GPS non disponible';
       });
     }
   }
@@ -396,81 +361,71 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   }
 
   void _addSampleParkingSpots() {
-    parkingSpots = [
-      Marker(
+    final allParkings = ParkingData.getAllParkings();
+    
+    parkingSpots = allParkings.map((parking) {
+      MaterialColor markerColor;
+      if (parking.availableSpots == 0) {
+        markerColor = Colors.red;
+      } else if (parking.availableSpots < 10) {
+        markerColor = Colors.orange;
+      } else {
+        markerColor = Colors.green;
+      }
+
+      return Marker(
         width: 50.0,
         height: 50.0,
-        point: const LatLng(36.8065, 10.1815),
+        point: parking.location,
         child: GestureDetector(
-          onTap: () => _onParkingTap(const LatLng(36.8065, 10.1815), 'Parking Centre Ville', true),
+          onTap: () => _onParkingTap(parking.location, parking.name, parking.availableSpots > 0, parking),
           child: Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
-                colors: [Colors.green.shade400, Colors.green.shade600],
+                colors: [markerColor.shade400, markerColor.shade600],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.green.withOpacity(0.3),
+                  color: markerColor.withOpacity(0.3),
                   blurRadius: 8,
                   spreadRadius: 1,
                 ),
               ],
             ),
-            child: const Center(
-              child: Text(
-                'P',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'P',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (parking.availableSpots > 0)
+                    Text(
+                      '${parking.availableSpots}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
         ),
-      ),
-      Marker(
-        width: 50.0,
-        height: 50.0,
-        point: const LatLng(36.8085, 10.1825),
-        child: GestureDetector(
-          onTap: () => _onParkingTap(const LatLng(36.8085, 10.1825), 'Parking Habib Bourguiba', false),
-          child: Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [Colors.orange.shade400, Colors.orange.shade600],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.orange.withOpacity(0.3),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: const Center(
-              child: Text(
-                'P',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ];
+      );
+    }).toList();
   }
 
-  void _onParkingTap(LatLng parkingLocation, String parkingName, bool isAvailable) {
+  void _onParkingTap(LatLng parkingLocation, String parkingName, bool isAvailable, ParkingSpot parkingDetails) {
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
@@ -492,147 +447,261 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               elevation: 10,
               backgroundColor: Colors.white,
               content: Container(
-                width: 300,
+                width: 320,
                 padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: isAvailable 
-                              ? [Colors.green.shade400, Colors.green.shade600]
-                              : [Colors.orange.shade400, Colors.orange.shade600],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isAvailable ? Colors.green : Colors.orange).withOpacity(0.3),
-                            blurRadius: 15,
-                            spreadRadius: 3,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: parkingDetails.availableSpots == 0
+                                ? [Colors.red.shade400, Colors.red.shade600]
+                                : parkingDetails.availableSpots < 10
+                                    ? [Colors.orange.shade400, Colors.orange.shade600]
+                                    : [Colors.green.shade400, Colors.green.shade600],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.local_parking,
-                        color: Colors.white,
-                        size: 40,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    
-                    Text(
-                      parkingName,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 10),
-                    
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isAvailable ? Colors.green.shade50 : Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isAvailable ? Colors.green.shade200 : Colors.orange.shade200,
+                          boxShadow: [
+                            BoxShadow(
+                              color: (parkingDetails.availableSpots == 0 ? Colors.red : parkingDetails.availableSpots < 10 ? Colors.orange : Colors.green).withOpacity(0.3),
+                              blurRadius: 15,
+                              spreadRadius: 3,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.local_parking,
+                          color: Colors.white,
+                          size: 40,
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isAvailable ? Icons.check_circle : Icons.warning,
-                            color: isAvailable ? Colors.green : Colors.orange,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            isAvailable ? 'Disponible' : 'Limité',
-                            style: TextStyle(
-                              color: isAvailable ? Colors.green.shade700 : Colors.orange.shade700,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    
-                    Text(
-                      'Voulez-vous obtenir l\'itinéraire vers ce parking ?',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey.shade700,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 25),
-                    
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25),
-                                side: BorderSide(color: Colors.grey.shade300),
-                              ),
-                            ),
-                            child: Text(
-                              'Annuler',
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.grey[600],
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                      const SizedBox(height: 20),
+                      
+                      Text(
+                        parkingName,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
                         ),
-                        const SizedBox(width: 15),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              _getRoute(parkingLocation);
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 15),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25),
-                              ),
-                              elevation: 3,
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      
+                      Text(
+                        parkingDetails.zoneName,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      
+                      // Places disponibles
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
                               children: [
-                                Icon(Icons.navigation, size: 20),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Itinéraire',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                Icon(Icons.local_parking, color: Colors.blue.shade700, size: 20),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Places disponibles',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
                               ],
                             ),
+                            Text(
+                              '${parkingDetails.availableSpots} / ${parkingDetails.totalSpots}',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.blue.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      
+                      // Prix
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.attach_money, color: Colors.green.shade700, size: 20),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Tarif',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              '${parkingDetails.pricePerHour} DT/h',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      
+                      // Horaires
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.shade50,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.schedule, color: Colors.orange.shade700, size: 20),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  'Horaires',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              parkingDetails.isOpen24h ? '24h/24' : parkingDetails.openingHours,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.orange.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      
+                      if (parkingDetails.features.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Caractéristiques',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey.shade700,
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: parkingDetails.features.map((feature) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.blue.shade200),
+                              ),
+                              child: Text(
+                                feature,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.blue.shade700,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ],
-                    ),
-                  ],
+                      
+                      const SizedBox(height: 20),
+                      
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(25),
+                                  side: BorderSide(color: Colors.grey.shade300),
+                                ),
+                              ),
+                              child: Text(
+                                'Annuler',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.grey[600],
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 15),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: parkingDetails.availableSpots > 0
+                                  ? () {
+                                      Navigator.of(context).pop();
+                                      _getRoute(parkingLocation);
+                                    }
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.blue,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(25),
+                                ),
+                                elevation: 3,
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.navigation, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Aller',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1094,6 +1163,23 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     _showSnackBar('Route simulée (configurez votre clé API pour une vraie route)');
   }
 
+  // Calculer la distance entre deux points GPS (formule de Haversine)
+  double _calculateDistance(LatLng point1, LatLng point2) {
+    const double earthRadius = 6371000; // Rayon de la Terre en mètres
+    
+    double lat1Rad = point1.latitude * (3.141592653589793 / 180);
+    double lat2Rad = point2.latitude * (3.141592653589793 / 180);
+    double deltaLat = (point2.latitude - point1.latitude) * (3.141592653589793 / 180);
+    double deltaLng = (point2.longitude - point1.longitude) * (3.141592653589793 / 180);
+    
+    double a = (deltaLat / 2).abs() * (deltaLat / 2).abs() +
+        lat1Rad.abs() * lat2Rad.abs() *
+        (deltaLng / 2).abs() * (deltaLng / 2).abs();
+    double c = 2 * (a.abs()).abs();
+    
+    return earthRadius * c;
+  }
+
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1115,10 +1201,151 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
   void _centerOnCurrentLocation() {
     if (currentLocation != null) {
+      setState(() {
+        followUserLocation = true; // Activer le suivi automatique
+      });
       mapController.move(
         LatLng(currentLocation!.latitude!, currentLocation!.longitude!),
         15.0,
       );
+      _showSnackBar('Suivi de position activé');
+    }
+  }
+
+  // Fonction de TEST : Simuler le mouvement (pour tester sans bouger)
+  void _simulateMovement() {
+    if (isSimulating) {
+      // Arrêter la simulation
+      _simulationTimer?.cancel();
+      setState(() {
+        isSimulating = false;
+        simulationStep = 0; // Réinitialiser
+      });
+      _showSnackBar('🛑 Simulation GPS arrêtée');
+      return;
+    }
+    
+    // Démarrer la simulation depuis Ghazala
+    setState(() {
+      isSimulating = true;
+      followUserLocation = true; // Activer le suivi automatique
+      simulationStep = 0;
+      
+      // Positionner au départ (Ghazala)
+      currentLocation = LocationData.fromMap({
+        'latitude': simulatedRoute[0].latitude,
+        'longitude': simulatedRoute[0].longitude,
+        'accuracy': 10.0,
+        'altitude': 0.0,
+        'speed': 0.0,
+        'speed_accuracy': 1.0,
+        'heading': 0.0,
+        'time': DateTime.now().millisecondsSinceEpoch.toDouble(),
+      });
+      _updateCurrentLocationMarker();
+      mapController.move(simulatedRoute[0], 13.0);
+    });
+    
+    _showSnackBar('🚗 Simulation Ghazala → Ariana démarrée (${simulatedRoute.length} étapes)');
+    
+    // Simuler un mouvement toutes les 3 secondes (suivre le trajet)
+    _simulationTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (currentLocation == null || !isSimulating) {
+        timer.cancel();
+        return;
+      }
+      
+      // Passer à l'étape suivante
+      simulationStep++;
+      
+      // Si on a terminé le trajet, revenir au début
+      if (simulationStep >= simulatedRoute.length) {
+        simulationStep = 0;
+        _showSnackBar('🔄 Trajet terminé ! Retour à Ghazala...');
+      }
+      
+      LatLng nextPoint = simulatedRoute[simulationStep];
+      
+      // Calculer la direction vers le prochain point
+      double heading = _calculateBearing(
+        LatLng(currentLocation!.latitude!, currentLocation!.longitude!),
+        nextPoint,
+      );
+      
+      // Calculer la distance parcourue
+      if (previousLocation != null) {
+        final distance = _calculateDistance(
+          previousLocation!,
+          LatLng(currentLocation!.latitude!, currentLocation!.longitude!),
+        );
+        totalDistance += distance;
+      }
+      
+      // Calculer la vitesse en fonction de la distance
+      double stepDistance = _calculateDistance(
+        LatLng(currentLocation!.latitude!, currentLocation!.longitude!),
+        nextPoint,
+      );
+      double speed = (stepDistance / 3.0); // distance / temps = vitesse (m/s)
+      double speedKmh = speed * 3.6;
+      
+      setState(() {
+        previousLocation = currentLocation != null 
+            ? LatLng(currentLocation!.latitude!, currentLocation!.longitude!)
+            : null;
+            
+        currentLocation = LocationData.fromMap({
+          'latitude': nextPoint.latitude,
+          'longitude': nextPoint.longitude,
+          'accuracy': 10.0,
+          'altitude': 0.0,
+          'speed': speed,
+          'speed_accuracy': 1.0,
+          'heading': heading,
+          'time': DateTime.now().millisecondsSinceEpoch.toDouble(),
+        });
+        
+        currentSpeed = speedKmh;
+        currentHeading = heading;
+        
+        _updateCurrentLocationMarker();
+        
+        // Si le suivi est activé, déplacer la carte
+        if (followUserLocation) {
+          mapController.move(nextPoint, mapController.camera.zoom);
+        }
+      });
+      
+      // Afficher l'étape actuelle
+      String locationName = _getLocationName(simulationStep);
+      _showSnackBar('📍 Étape ${simulationStep + 1}/${simulatedRoute.length}: $locationName (${speedKmh.toStringAsFixed(0)} km/h)');
+    });
+  }
+  
+  // Calculer l'angle de direction entre deux points
+  double _calculateBearing(LatLng from, LatLng to) {
+    double lat1 = from.latitude * pi / 180;
+    double lat2 = to.latitude * pi / 180;
+    double dLon = (to.longitude - from.longitude) * pi / 180;
+    
+    double y = sin(dLon) * cos(lat2);
+    double x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon);
+    double bearing = atan2(y, x);
+    
+    return (bearing * 180 / pi + 360) % 360; // Convertir en degrés (0-360)
+  }
+  
+  // Obtenir le nom du lieu selon l'étape
+  String _getLocationName(int step) {
+    switch (step) {
+      case 0: return 'Ghazala (Départ)';
+      case 1: return 'Vers La Marsa';
+      case 2: return 'La Marsa Centre';
+      case 3: return 'Gammarth';
+      case 4: return 'Vers Ariana';
+      case 5: return 'Proche Ariana';
+      case 6: return 'Ariana Centre (Arrivée)';
+      default: return 'En route...';
     }
   }
 
@@ -1156,6 +1383,99 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
         shadowColor: Colors.blue.withOpacity(0.3),
         centerTitle: true,
         actions: [
+          // Bouton pour forcer la mise à jour GPS
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              icon: const Icon(Icons.my_location),
+              onPressed: () async {
+                // Afficher un message de chargement
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        ),
+                        SizedBox(width: 12),
+                        Text('Récupération de votre position GPS réelle...'),
+                      ],
+                    ),
+                    duration: Duration(seconds: 5),
+                  ),
+                );
+                
+                // Forcer la mise à jour de la position
+                setState(() {
+                  isLoadingLocation = true;
+                  statusMessage = 'Recherche GPS en cours...';
+                });
+                
+                await _getCurrentLocation();
+                
+                // Afficher la position obtenue
+                if (currentLocation != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '✅ Position GPS obtenue:\n'
+                        'Lat: ${currentLocation!.latitude!.toStringAsFixed(6)}\n'
+                        'Lon: ${currentLocation!.longitude!.toStringAsFixed(6)}\n'
+                        'Précision: ${currentLocation!.accuracy!.toStringAsFixed(0)}m',
+                      ),
+                      backgroundColor: Colors.green,
+                      duration: Duration(seconds: 5),
+                    ),
+                  );
+                }
+              },
+              tooltip: 'Actualiser ma position GPS réelle',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withOpacity(0.2),
+                shape: const CircleBorder(),
+              ),
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              icon: const Icon(Icons.location_city),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ZoneSelectorScreen(
+                      onZoneSelected: (zone) {
+                        // Naviguer vers l'écran de détails de zone
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ZoneDetailScreen(
+                              zone: zone,
+                              onNavigateToParking: (location, name) {
+                                _getRoute(location);
+                                mapController.move(location, 15.0);
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
+              tooltip: 'Explorer les zones',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withOpacity(0.2),
+                shape: const CircleBorder(),
+              ),
+            ),
+          ),
           if (routePoints.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(right: 8),
@@ -1234,83 +1554,56 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               ),
             )
           : currentLocation == null
-              ? Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.blue.shade50, Colors.white],
-                    ),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(30),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(25),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.grey.withOpacity(0.2),
-                                blurRadius: 20,
-                                spreadRadius: 5,
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.location_off_rounded,
-                                size: 80,
-                                color: Colors.grey.shade400,
-                              ),
-                              const SizedBox(height: 20),
-                              Text(
-                                statusMessage,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.grey.shade700,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              ElevatedButton.icon(
-                                onPressed: _getCurrentLocation,
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Réessayer'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.blue,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(25),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.location_searching,
+                        size: 60,
+                        color: Colors.blue,
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'En attente de votre position GPS...',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: Colors.grey.shade700,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 30),
+                      ElevatedButton.icon(
+                        onPressed: _getCurrentLocation,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Réessayer'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
                 )
               : Stack(
+              children: [
+                FlutterMap(
+                  mapController: mapController,
+                  options: MapOptions(
+                    initialCenter: LatLng(
+                      currentLocation!.latitude!,
+                      currentLocation!.longitude!,
+                    ),
+                    initialZoom: 15.0,
+                    onPositionChanged: (position, hasGesture) {
+                      // Désactiver le suivi si l'utilisateur déplace la carte manuellement
+                      if (hasGesture && followUserLocation) {
+                        setState(() {
+                          followUserLocation = false;
+                        });
+                      }
+                    },
+                  ),
                   children: [
-                    FlutterMap(
-                      mapController: mapController,
-                      options: MapOptions(
-                        initialCenter: LatLng(
-                          currentLocation!.latitude!,
-                          currentLocation!.longitude!,
-                        ),
-                        initialZoom: 15.0,
-                      ),
-                      children: [
                         TileLayer(
                           urlTemplate: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
                           subdomains: const ['a', 'b', 'c'],
@@ -1332,6 +1625,67 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         MarkerLayer(markers: markers),
                       ],
                     ),
+                    
+                    // Affichage de la position GPS réelle en haut
+                    if (currentLocation != null)
+                      Positioned(
+                        top: 16,
+                        left: 16,
+                        right: 16,
+                        child: Container(
+                          padding: EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.green.withOpacity(0.95),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.2),
+                                blurRadius: 10,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(Icons.check_circle, color: Colors.white, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Votre Position GPS Réelle',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: 8),
+                              Text(
+                                'Latitude: ${currentLocation!.latitude!.toStringAsFixed(6)}',
+                                style: TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                              Text(
+                                'Longitude: ${currentLocation!.longitude!.toStringAsFixed(6)}',
+                                style: TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                              Text(
+                                'Précision: ±${currentLocation!.accuracy!.toStringAsFixed(0)}m',
+                                style: TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                              if (currentSpeed > 0)
+                                Text(
+                                  'Vitesse: ${currentSpeed.toStringAsFixed(1)} km/h',
+                                  style: TextStyle(color: Colors.white, fontSize: 12),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    
                     // Carte d'information du parking en bas
                     Positioned(
                       bottom: 100,
@@ -1341,8 +1695,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (context) => ParkingInfoPage(
-                                parkingSpot: ParkingSpot.sample(),
+                              builder: (context) => info.ParkingInfoPage(
+                                parkingSpot: info.ParkingSpot.sample(),
                               ),
                             ),
                           );
@@ -1640,6 +1994,65 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          // 🚗 BOUTON SYSTÈME DE REMORQUAGE
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.orange.withOpacity(0.4),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
+            ),
+            child: FloatingActionButton(
+              heroTag: "towing",
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const TowingSystemDemo(),
+                  ),
+                );
+              },
+              backgroundColor: Colors.orange.shade600,
+              elevation: 8,
+              tooltip: 'Système de Remorquage',
+              child: const Icon(
+                Icons.local_shipping,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Bouton de test pour simuler le mouvement GPS (Chrome uniquement)
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: (isSimulating ? Colors.green : Colors.purple).withOpacity(0.3),
+                  blurRadius: 15,
+                  spreadRadius: 3,
+                ),
+              ],
+            ),
+            child: FloatingActionButton(
+              heroTag: "simulate",
+              onPressed: _simulateMovement,
+              backgroundColor: isSimulating ? Colors.green.shade600 : Colors.purple.shade600,
+              elevation: 8,
+              tooltip: isSimulating ? 'Arrêter simulation GPS' : 'Démarrer simulation GPS',
+              child: Icon(
+                isSimulating ? Icons.pause : Icons.navigation,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           if (routePoints.isNotEmpty)
             Container(
               decoration: BoxDecoration(
@@ -1660,13 +2073,14 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                 child: const Icon(Icons.clear_all_rounded, color: Colors.white, size: 20),
               ),
             ),
-          const SizedBox(height: 16),
+          if (routePoints.isNotEmpty)
+            const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.blue.withOpacity(0.3),
+                  color: (followUserLocation ? Colors.green : Colors.blue).withOpacity(0.3),
                   blurRadius: 15,
                   spreadRadius: 3,
                 ),
@@ -1675,9 +2089,13 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             child: FloatingActionButton(
               heroTag: "location",
               onPressed: _centerOnCurrentLocation,
-              backgroundColor: Colors.blue.shade600,
+              backgroundColor: followUserLocation ? Colors.green.shade600 : Colors.blue.shade600,
               elevation: 8,
-              child: const Icon(Icons.my_location_rounded, color: Colors.white, size: 28),
+              child: Icon(
+                followUserLocation ? Icons.gps_fixed : Icons.gps_not_fixed,
+                color: Colors.white,
+                size: 28,
+              ),
             ),
           ),
         ],

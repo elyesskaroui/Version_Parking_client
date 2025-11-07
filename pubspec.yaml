@@ -19,6 +19,7 @@ dependencies:
   url_launcher: ^6.3.1
   cupertino_icons: ^1.0.6
   qr_flutter: ^4.1.0
+  audioplayers: ^5.2.1
   
   
 
@@ -26,6 +27,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.10.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -36,3 +38,11 @@ flutter:
 
   assets:
     - assets/images/elyess.jpg
+    - assets/images/app_icon.png
+    - assets/sounds/
+
+# Configuration for flutter_launcher_icons (generates app launcher icons for Android & iOS)
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/app_icon.png"
