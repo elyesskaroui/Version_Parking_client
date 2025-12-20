@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 import '../models/towing_record.dart';
 
-// 🔧 Service de gestion des remorquages
+// 🔧 Service de gestion des remorquages (STOCKAGE LOCAL - PAS DE FIREBASE)
 class TowingService extends ChangeNotifier {
   // 🌐 INSTANCE GLOBALE PARTAGÉE (Singleton)
   static final TowingService _instance = TowingService._internal();
   factory TowingService() => _instance;
   TowingService._internal();
 
-  // Simulation de base de données (à remplacer par Firebase)
+  // Stockage local en mémoire
   final List<TowingRecord> _towingRecords = [];
   final List<StorageLocation> _storageLocations = [
     StorageLocation(
@@ -68,11 +68,11 @@ class TowingService extends ChangeNotifier {
       notes: notes,
     );
 
+    // Ajouter au stockage local
     _towingRecords.add(record);
     notifyListeners();
 
-    // TODO: Sauvegarder dans Firebase
-    await _saveToFirebase(record);
+    debugPrint('✅ Remorquage ${record.id} enregistré localement');
 
     return record;
   }
@@ -101,7 +101,8 @@ class TowingService extends ChangeNotifier {
   }
 
   // 🔍 Rechercher par immatriculation
-  List<TowingRecord> searchByPlateNumber(String plateNumber) {
+  Future<List<TowingRecord>> searchByPlateNumber(String plateNumber) async {
+    await Future.delayed(Duration(milliseconds: 300)); // Simulation recherche
     return _towingRecords
         .where((record) => record.plateNumber.toUpperCase().contains(plateNumber.toUpperCase()))
         .toList();
@@ -151,9 +152,8 @@ class TowingService extends ChangeNotifier {
       _freeStorageSlot(record.storageSlot);
 
       notifyListeners();
-
-      // TODO: Mettre à jour Firebase
-      await _updateFirebase(_towingRecords[index]);
+      
+      debugPrint('✅ Véhicule ${record.plateNumber} libéré');
     }
   }
 
@@ -167,24 +167,25 @@ class TowingService extends ChangeNotifier {
     }
   }
 
-  // 💾 Sauvegarder dans Firebase (à implémenter)
-  Future<void> _saveToFirebase(TowingRecord record) async {
-    // TODO: Implémenter avec Firebase
-    await Future.delayed(Duration(milliseconds: 500));
-    print('✅ Enregistrement sauvegardé: ${record.id}');
-  }
+  // ✏️ Modifier le numéro de matricule d'un véhicule
+  Future<bool> updatePlateNumber({
+    required String recordId,
+    required String newPlateNumber,
+    required String newCountryCode,
+  }) async {
+    final index = _towingRecords.indexWhere((r) => r.id == recordId);
+    if (index != -1) {
+      final record = _towingRecords[index];
+      _towingRecords[index] = record.copyWith(
+        plateNumber: newPlateNumber,
+        countryCode: newCountryCode,
+      );
 
-  // 🔄 Mettre à jour Firebase (à implémenter)
-  Future<void> _updateFirebase(TowingRecord record) async {
-    // TODO: Implémenter avec Firebase
-    await Future.delayed(Duration(milliseconds: 500));
-    print('✅ Enregistrement mis à jour: ${record.id}');
-  }
-
-  // 📱 Charger depuis Firebase (à implémenter)
-  Future<void> loadFromFirebase() async {
-    // TODO: Implémenter avec Firebase
-    await Future.delayed(Duration(milliseconds: 1000));
-    print('✅ Données chargées depuis Firebase');
+      notifyListeners();
+      
+      debugPrint('✅ Matricule modifié: ${record.plateNumber} → $newPlateNumber');
+      return true;
+    }
+    return false;
   }
 }

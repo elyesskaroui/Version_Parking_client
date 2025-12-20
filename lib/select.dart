@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openstreetmap/Payement.dart';
-import 'package:openstreetmap/chat.dart';
 import 'package:openstreetmap/detail.dart';
 
 class SelectParkingSlotScreen extends StatefulWidget {

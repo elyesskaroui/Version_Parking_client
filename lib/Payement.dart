@@ -184,30 +184,28 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
   }
 
   Widget _buildBookingSummary() {
+    final isTowingPayment = widget.bookingData?['type'] == 'towing';
+    
     return AnimatedBuilder(
       animation: _shimmerController,
       builder: (context, child) {
         return Container(
-          margin: const EdgeInsets.all(20),
-          padding: const EdgeInsets.all(20),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFFFFB800), Color(0xFFFF9500)],
+              colors: isTowingPayment 
+                ? [Color.fromARGB(255, 241, 135, 60), Color(0xFFFF8C00)] // Orange pour remorquage
+                : [Color(0xFFFFB800), Color(0xFFFF9500)], // Jaune pour parking
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: Color(0xFFFFB800).withOpacity(0.3),
-                blurRadius: 15,
-                offset: const Offset(0, 8),
-              ),
-              BoxShadow(
-                color: Colors.grey.withOpacity(0.3 + (_shimmerController.value * 0.4)),
-                blurRadius: 20,
-                offset: const Offset(0, 0),
-                spreadRadius: 2,
+                color: (isTowingPayment ? Color(0xFFFF6B00) : Color(0xFFFFB800)).withOpacity(0.25),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
@@ -216,7 +214,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                     gradient: LinearGradient(
                       colors: [
                         Colors.transparent,
@@ -236,26 +234,39 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(Icons.local_parking, color: Colors.white, size: 20),
+                        child: Icon(
+                          isTowingPayment ? Icons.local_shipping : Icons.local_parking, 
+                          color: Colors.white, 
+                          size: 16
+                        ),
                       ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Booking Summary',
+                      const SizedBox(width: 8),
+                      Text(
+                        isTowingPayment ? 'Paiement Remorquage' : 'Booking Summary',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 18,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  if (widget.bookingData != null) ...[
+                  const SizedBox(height: 10),
+                  if (isTowingPayment) ...[
+                    // Affichage pour paiement de remorquage
+                    _buildSummaryRow('Véhicule', '${widget.bookingData!['vehiclePlate']}'),
+                    _buildSummaryRow('Modèle', '${widget.bookingData!['vehicleModel']}'),
+                    _buildSummaryRow('Couleur', '${widget.bookingData!['vehicleColor']}'),
+                    _buildSummaryRow('Motif', '${widget.bookingData!['towingReason']}'),
+                    _buildSummaryRow('Dépôt', '${widget.bookingData!['storageLocation']}'),
+                    _buildSummaryRow('Emplacement', '${widget.bookingData!['storageSlot']}'),
+                  ] else if (widget.bookingData != null) ...[
+                    // Affichage pour réservation parking
                     _buildSummaryRow('Duration', '${widget.bookingData!['duration']?.toStringAsFixed(1) ?? 'N/A'} hours'),
                     _buildSummaryRow('Date', _formatDate(widget.bookingData!['date'])),
                     _buildSummaryRow('Time', '${_formatTime(widget.bookingData!['startTime'])} - ${_formatTime(widget.bookingData!['endTime'])}'),
@@ -264,23 +275,25 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     if (widget.bookingData!.containsKey('selectedFloor'))
                       _buildSummaryRow('Floor', '${widget.bookingData!['selectedFloor']}'),
                   ],
-                  const Divider(color: Colors.white24, thickness: 1),
+                  const Divider(color: Colors.white24, thickness: 0.8, height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Total Amount',
+                      Text(
+                        isTowingPayment ? 'Montant Total' : 'Total Amount',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 16,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
-                        '\$${widget.totalAmount.toStringAsFixed(2)}',
+                        isTowingPayment 
+                          ? '${widget.totalAmount.toStringAsFixed(2)} DT'
+                          : '\$${widget.totalAmount.toStringAsFixed(2)}',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 24,
+                          fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -297,7 +310,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
 
   Widget _buildSummaryRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -305,15 +318,19 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
             label,
             style: const TextStyle(
               color: Colors.white70,
-              fontSize: 14,
+              fontSize: 11,
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.end,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -416,6 +433,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         method.title,
@@ -424,6 +442,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                           fontWeight: FontWeight.w600,
                           color: isSelected ? const Color(0xFFFFB800) : Colors.black87,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -432,6 +452,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                           fontSize: 13,
                           color: Colors.grey[600],
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       if (method.badge != null) ...[
                         const SizedBox(height: 6),
@@ -448,6 +470,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                               fontWeight: FontWeight.w600,
                               color: Colors.green[700],
                             ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
                           ),
                         ),
                       ],
@@ -706,6 +730,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
   }
 
   Widget _buildConfirmationDetails(PaymentMethodItem selectedMethod) {
+    final isTowingPayment = widget.bookingData?['type'] == 'towing';
+    
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -755,12 +781,26 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
             ],
           ),
           const Divider(height: 24),
-          _buildConfirmationRow('Amount', '\$${widget.totalAmount.toStringAsFixed(2)}'),
+          _buildConfirmationRow(
+            isTowingPayment ? 'Montant' : 'Amount', 
+            isTowingPayment 
+              ? '${widget.totalAmount.toStringAsFixed(2)} DT'
+              : '\$${widget.totalAmount.toStringAsFixed(2)}'
+          ),
           if (widget.bookingData != null) ...[
-            _buildConfirmationRow('Duration', '${widget.bookingData!['duration']?.toStringAsFixed(1) ?? 'N/A'} hours'),
-            _buildConfirmationRow('Date', _formatDate(widget.bookingData!['date'])),
-            if (widget.bookingData!.containsKey('selectedSlot'))
-              _buildConfirmationRow('Slot', widget.bookingData!['selectedSlot']),
+            if (isTowingPayment) ...[
+              // Informations de remorquage
+              _buildConfirmationRow('Véhicule', widget.bookingData!['vehiclePlate']),
+              _buildConfirmationRow('Modèle', widget.bookingData!['vehicleModel']),
+              _buildConfirmationRow('Dépôt', widget.bookingData!['storageLocation']),
+              _buildConfirmationRow('Emplacement', widget.bookingData!['storageSlot']),
+            ] else ...[
+              // Informations de parking
+              _buildConfirmationRow('Duration', '${widget.bookingData!['duration']?.toStringAsFixed(1) ?? 'N/A'} hours'),
+              _buildConfirmationRow('Date', _formatDate(widget.bookingData!['date'])),
+              if (widget.bookingData!.containsKey('selectedSlot'))
+                _buildConfirmationRow('Slot', widget.bookingData!['selectedSlot']),
+            ],
           ],
         ],
       ),

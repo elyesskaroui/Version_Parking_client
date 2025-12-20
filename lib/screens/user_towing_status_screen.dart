@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/towing_record.dart';
 import '../services/towing_service.dart';
+import '../Payement.dart'; // Import pour la navigation vers PaymentMethodScreen
 
 class UserTowingStatusScreen extends StatefulWidget {
   const UserTowingStatusScreen({Key? key}) : super(key: key);
@@ -502,7 +503,8 @@ class _UserTowingStatusScreenState extends State<UserTowingStatusScreen> {
                     ),
                   ),
                 ],
-                if (record.status == TowingStatus.stored) ...[
+                // 🔥 BOUTON DE PAIEMENT - Affiche si le véhicule est remorqué (towed) OU en dépôt (stored)
+                if (record.status == TowingStatus.stored || record.status == TowingStatus.towed) ...[
                   SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
@@ -641,7 +643,7 @@ class _UserTowingStatusScreenState extends State<UserTowingStatusScreen> {
           children: [
             Icon(Icons.payment, color: Colors.orange),
             SizedBox(width: 8),
-            Text('Paiement'),
+            Text('Paiement Remorquage'),
           ],
         ),
         content: Column(
@@ -696,11 +698,24 @@ class _UserTowingStatusScreenState extends State<UserTowingStatusScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              // TODO: Intégrer passerelle de paiement
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Redirection vers la page de paiement...'),
-                  backgroundColor: Colors.orange,
+              // Navigation vers PaymentMethodScreen avec les données de remorquage
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PaymentMethodScreen(
+                    totalAmount: record.unpaidAmount,
+                    bookingData: {
+                      'type': 'towing',
+                      'vehiclePlate': record.plateNumber,
+                      'vehicleModel': record.vehicleModel,
+                      'vehicleColor': record.vehicleColor,
+                      'towingId': record.id,
+                      'towingReason': record.reason,
+                      'storageLocation': record.storageLocation,
+                      'storageSlot': record.storageSlot,
+                      'towingDate': record.towingDate,
+                    },
+                  ),
                 ),
               );
             },

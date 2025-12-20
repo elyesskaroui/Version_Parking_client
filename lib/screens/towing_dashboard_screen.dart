@@ -609,6 +609,43 @@ class _TowingDashboardScreenState extends State<TowingDashboardScreen> {
                     ),
                   ),
                 ],
+                SizedBox(height: 12),
+                // 🔧 BOUTONS D'ACTION
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _editPlateNumber(record),
+                        icon: Icon(Icons.edit, size: 18),
+                        label: Text('Modifier'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.orange,
+                          side: BorderSide(color: Colors.orange),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: record.status == TowingStatus.towed
+                            ? () => _releaseVehicle(record)
+                            : null,
+                        icon: Icon(Icons.check_circle, size: 18),
+                        label: Text('Libérer'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -901,6 +938,103 @@ class _TowingDashboardScreenState extends State<TowingDashboardScreen> {
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
             child: Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ✏️ Modifier le matricule
+  Future<void> _editPlateNumber(TowingRecord record) async {
+    final plateController = TextEditingController(text: record.plateNumber);
+    String selectedCountry = record.countryCode;
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.edit, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('Modifier Matricule'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButtonFormField<String>(
+              value: selectedCountry,
+              decoration: InputDecoration(
+                labelText: 'Pays',
+                prefixIcon: Icon(Icons.flag),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              items: [
+                DropdownMenuItem(value: 'TN', child: Text('🇹🇳 Tunisie')),
+                DropdownMenuItem(value: 'FR', child: Text('🇫🇷 France')),
+                DropdownMenuItem(value: 'DZ', child: Text('🇩🇿 Algérie')),
+                DropdownMenuItem(value: 'MA', child: Text('🇲🇦 Maroc')),
+                DropdownMenuItem(value: 'LY', child: Text('🇱🇾 Libye')),
+              ],
+              onChanged: (value) {
+                if (value != null) selectedCountry = value;
+              },
+            ),
+            SizedBox(height: 16),
+            TextField(
+              controller: plateController,
+              decoration: InputDecoration(
+                labelText: 'Nouveau Matricule',
+                hintText: 'Ex: 123 TU 1234',
+                prefixIcon: Icon(Icons.directions_car),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              textCapitalization: TextCapitalization.characters,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final newPlate = plateController.text.trim();
+              if (newPlate.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Le matricule ne peut pas être vide'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+                return;
+              }
+
+              Navigator.pop(context);
+              
+              final success = await _towingService.updatePlateNumber(
+                recordId: record.id,
+                newPlateNumber: newPlate,
+                newCountryCode: selectedCountry,
+              );
+
+              if (success) {
+                await _loadData();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Matricule modifié avec succès !'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            child: Text('Modifier'),
           ),
         ],
       ),

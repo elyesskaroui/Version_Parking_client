@@ -557,31 +557,44 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
                           ),
                         ],
                       ),
-                      trailing: isSelected
-                          ? Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: Colors.orange,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.check,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                            )
-                          : Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: Colors.grey[300]!,
-                                  width: 2,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // ✏️ Bouton Modifier
+                          IconButton(
+                            icon: Icon(Icons.edit, color: Colors.orange, size: 20),
+                            onPressed: () => _editVehiclePlate(index),
+                            tooltip: 'Modifier le matricule',
+                          ),
+                          SizedBox(width: 8),
+                          // ✓ Indicateur de sélection
+                          isSelected
+                              ? Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                )
+                              : Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    border: Border.all(
+                                      color: Colors.grey[300]!,
+                                      width: 2,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
+                        ],
+                      ),
                       onTap: () {
                         setState(() {
                           selectedVehicle = vehicle.name;
@@ -1098,6 +1111,18 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
       return;
     }
 
+    // Validation détaillée du matricule
+    final plateError = _validatePlateNumber(_plateNumberController.text.trim());
+    if (plateError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(plateError),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     // Choisir une couleur aléatoire pour le nouveau véhicule
     Color newVehicleColor = availableColors[vehicles.length % availableColors.length];
 
@@ -1123,6 +1148,197 @@ class _VehicleSelectionScreenState extends State<VehicleSelectionScreen> {
       SnackBar(
         content: Text('Véhicule ajouté avec succès'),
         backgroundColor: Colors.green,
+      ),
+    );
+  }
+
+  // Méthode de validation des numéros de plaque
+  // Retourne une chaîne (message d'erreur) ou null si valide
+  String? _validatePlateNumber(String value) {
+    final v = value.trim().toUpperCase();
+    if (v.isEmpty) return 'Le matricule ne peut pas être vide';
+    if (v.length < 2) return 'Minimum 2 caractères';
+    if (v.length > 15) return 'Maximum 15 caractères';
+    // Autoriser lettres/chiffres/espaces/tirets uniquement
+    final allowed = RegExp(r'^[A-Z0-9\- ]+$');
+    if (!allowed.hasMatch(v)) {
+      return 'Utilisez seulement lettres, chiffres, tirets ou espaces';
+    }
+    // Éviter plusieurs tirets/espaces consécutifs
+    if (RegExp(r'(\-| ){2,}').hasMatch(v)) {
+      return 'Pas d\'espaces ou tirets répétés';
+    }
+    // Doit contenir au moins une lettre et un chiffre
+    if (!RegExp(r'[A-Z]').hasMatch(v) || !RegExp(r'[0-9]').hasMatch(v)) {
+      return 'Doit contenir lettres et chiffres';
+    }
+    return null;
+  }
+
+  // ✏️ Modifier le matricule d'un véhicule existant
+  void _editVehiclePlate(int index) {
+    final vehicle = vehicles[index];
+    final plateController = TextEditingController(text: vehicle.plateNumber);
+    String selectedCountryCode = vehicle.countryFlag == '🇹🇳' ? 'TN' 
+        : vehicle.countryFlag == '🇫🇷' ? 'FR'
+        : vehicle.countryFlag == '🇩🇪' ? 'DE'
+        : vehicle.countryFlag == '🇮🇹' ? 'IT'
+        : vehicle.countryFlag == '🇪🇸' ? 'ES'
+        : 'TN';
+    String selectedCountryFlag = vehicle.countryFlag;
+    String? errorText;
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.edit, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('Modifier le Matricule'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Info du véhicule
+              Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.directions_car, color: Colors.orange),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        vehicle.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 16),
+              
+              // Sélection du pays
+              DropdownButtonFormField<String>(
+                value: selectedCountryCode,
+                decoration: InputDecoration(
+                  labelText: 'Pays',
+                  prefixIcon: Icon(Icons.flag),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                items: countries.take(33).map((country) {
+                  return DropdownMenuItem<String>(
+                    value: country['code'] as String,
+                    child: Row(
+                      children: [
+                        Text(
+                          country['flag'] as String,
+                          style: TextStyle(fontSize: 24),
+                        ),
+                        SizedBox(width: 8),
+                        Text(country['name'] as String),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    selectedCountryCode = value;
+                    final country = countries.firstWhere((c) => c['code'] == value);
+                    selectedCountryFlag = country['flag'];
+                  }
+                },
+              ),
+              SizedBox(height: 16),
+              
+              // Champ du nouveau matricule (avec validation)
+              TextField(
+                controller: plateController,
+                decoration: InputDecoration(
+                  labelText: 'Nouveau Matricule',
+                  hintText: 'Ex: AA-123-BB',
+                  prefixIcon: Icon(Icons.format_list_numbered),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  filled: true,
+                  fillColor: Colors.orange[50],
+                  errorText: errorText,
+                  helperText: '2-15 caractères, A-Z, 0-9, tiret et espace',
+                  helperStyle: TextStyle(fontSize: 11),
+                ),
+                textCapitalization: TextCapitalization.characters,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+                onChanged: (value) {
+                  setDialogState(() {
+                    errorText = _validatePlateNumber(value);
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Annuler'),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              final newPlate = plateController.text.trim();
+              final validationError = _validatePlateNumber(newPlate);
+              if (validationError != null) {
+                setDialogState(() {
+                  errorText = validationError;
+                });
+                return;
+              }
+
+              // Mettre à jour le véhicule
+              setState(() {
+                vehicles[index] = Vehicle(
+                  name: vehicle.name,
+                  plateNumber: newPlate,
+                  countryFlag: selectedCountryFlag,
+                  color: vehicle.color,
+                  isSelected: vehicle.isSelected,
+                );
+              });
+
+              Navigator.pop(context);
+
+              // Message de confirmation
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Matricule modifié avec succès !'),
+                  backgroundColor: Colors.green,
+                ),
+              );
+            },
+            icon: Icon(Icons.check),
+            label: Text('Modifier'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+        ),
       ),
     );
   }

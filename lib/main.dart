@@ -8,12 +8,14 @@ import 'package:openstreetmap/appbar.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui';
 
-import 'package:openstreetmap/info.dart' as info;
 import 'package:openstreetmap/models/parking_model.dart';
+import 'package:openstreetmap/towing_integration_example.dart';
 import 'package:openstreetmap/zone_selector.dart';
 import 'package:openstreetmap/zone_detail.dart';
-import 'package:openstreetmap/towing_integration_example.dart'; // 🚗 Système de Remorquage
+
+import 'Welcom.dart';
 
 void main() {
   runApp(const MyApp());
@@ -31,7 +33,7 @@ class MyApp extends StatelessWidget {
         primarySwatch: Colors.blue,
         useMaterial3: true,
       ),
-      home: const CustomAppBar(), // Changez ici
+  home: SplashScreen(onComplete: () {}), // Page d'accueil = SplashScreen
     );
   }
 }
@@ -109,6 +111,12 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   late Animation<double> _pulseAnimation;
   bool followUserLocation = true; // Suivi automatique de la position
   
+  // Animations pour le bouton de réservation
+  late AnimationController _arrowController;
+  late Animation<double> _arrowAnimation;
+  late AnimationController _shimmerController;
+  late Animation<double> _shimmerAnimation;
+  
   // Variables pour le suivi en temps réel
   double currentSpeed = 0.0; // km/h
   double currentHeading = 0.0; // degrés
@@ -147,6 +155,34 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
     ));
     _pulseController.repeat(reverse: true);
     
+    // Animation de la flèche qui bouge
+    _arrowController = AnimationController(
+      duration: const Duration(milliseconds: 1000),
+      vsync: this,
+    );
+    _arrowAnimation = Tween<double>(
+      begin: 0.0,
+      end: 8.0,
+    ).animate(CurvedAnimation(
+      parent: _arrowController,
+      curve: Curves.easeInOut,
+    ));
+    _arrowController.repeat(reverse: true);
+    
+    // Animation de brillance (shimmer)
+    _shimmerController = AnimationController(
+      duration: const Duration(milliseconds: 2000),
+      vsync: this,
+    );
+    _shimmerAnimation = Tween<double>(
+      begin: -1.0,
+      end: 2.0,
+    ).animate(CurvedAnimation(
+      parent: _shimmerController,
+      curve: Curves.easeInOut,
+    ));
+    _shimmerController.repeat();
+    
     _getCurrentLocation();
     _addSampleParkingSpots();
   }
@@ -155,6 +191,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _pulseController.dispose();
+    _arrowController.dispose();
+    _shimmerController.dispose();
     _simulationTimer?.cancel();
     super.dispose();
   }
@@ -1369,25 +1407,51 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: const Text(
-          'Navigation Parking',
+          'ParkEasy',
           style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
           ),
         ),
-        backgroundColor: Colors.blue.shade600,
+        backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        elevation: 4,
-        shadowColor: Colors.blue.withOpacity(0.3),
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.fromARGB(255, 245, 144, 2).withOpacity(0.95),
+                Color.fromARGB(255, 246, 183, 111).withOpacity(0.95),
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.1),
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+        ),
         centerTitle: true,
         actions: [
-          // Bouton pour forcer la mise à jour GPS
+          // Bouton GPS avec design moderne
           Container(
             margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [Colors.white.withOpacity(0.25), Colors.white.withOpacity(0.1)],
+              ),
+            ),
             child: IconButton(
-              icon: const Icon(Icons.my_location),
+              icon: const Icon(Icons.my_location_rounded, size: 22),
               onPressed: () async {
                 // Afficher un message de chargement
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -1434,17 +1498,23 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                   );
                 }
               },
-              tooltip: 'Actualiser ma position GPS réelle',
+              tooltip: 'Position GPS',
               style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withOpacity(0.2),
+                backgroundColor: Colors.transparent,
                 shape: const CircleBorder(),
               ),
             ),
           ),
           Container(
             margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [Colors.white.withOpacity(0.25), Colors.white.withOpacity(0.1)],
+              ),
+            ),
             child: IconButton(
-              icon: const Icon(Icons.location_city),
+              icon: const Icon(Icons.explore_rounded, size: 22),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -1471,7 +1541,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               },
               tooltip: 'Explorer les zones',
               style: IconButton.styleFrom(
-                backgroundColor: Colors.white.withOpacity(0.2),
+                backgroundColor: Colors.transparent,
                 shape: const CircleBorder(),
               ),
             ),
@@ -1479,29 +1549,41 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
           if (routePoints.isNotEmpty)
             Container(
               margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [Colors.white.withOpacity(0.25), Colors.white.withOpacity(0.1)],
+                ),
+              ),
               child: IconButton(
-                icon: const Icon(Icons.clear_all_rounded),
+                icon: const Icon(Icons.clear_rounded, size: 22),
                 onPressed: _clearRoute,
-                tooltip: 'Effacer l\'itinéraire',
+                tooltip: 'Effacer',
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withOpacity(0.2),
+                  backgroundColor: Colors.transparent,
                   shape: const CircleBorder(),
                 ),
               ),
             ),
           if (navigationSteps.isNotEmpty)
             Container(
-              margin: const EdgeInsets.only(right: 8),
+              margin: const EdgeInsets.only(right: 12),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [Colors.white.withOpacity(0.25), Colors.white.withOpacity(0.1)],
+                ),
+              ),
               child: IconButton(
-                icon: const Icon(Icons.list_alt),
+                icon: const Icon(Icons.list_rounded, size: 22),
                 onPressed: () => _showDetailedInstructions(
                   navigationSteps,
                   routePoints.isNotEmpty ? _calculateTotalDistance() : 0,
                   routePoints.isNotEmpty ? _calculateTotalDuration() : 0,
                 ),
-                tooltip: 'Voir les instructions',
+                tooltip: 'Instructions',
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withOpacity(0.2),
+                  backgroundColor: Colors.transparent,
                   shape: const CircleBorder(),
                 ),
               ),
@@ -1626,326 +1708,91 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                       ],
                     ),
                     
-                    // Affichage de la position GPS réelle en haut
+                    // Affichage de la position GPS avec effet Glassmorphism
                     if (currentLocation != null)
                       Positioned(
-                        top: 16,
+                        top: 100,
                         left: 16,
                         right: 16,
                         child: Container(
-                          padding: EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.green.withOpacity(0.95),
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.2),
-                                blurRadius: 10,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(Icons.check_circle, color: Colors.white, size: 20),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Votre Position GPS Réelle',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
+                            padding: EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withOpacity(0.25),
+                                  Colors.white.withOpacity(0.15),
                                 ],
                               ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Latitude: ${currentLocation!.latitude!.toStringAsFixed(6)}',
-                                style: TextStyle(color: Colors.white, fontSize: 12),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.3),
+                                width: 1.5,
                               ),
-                              Text(
-                                'Longitude: ${currentLocation!.longitude!.toStringAsFixed(6)}',
-                                style: TextStyle(color: Colors.white, fontSize: 12),
-                              ),
-                              Text(
-                                'Précision: ±${currentLocation!.accuracy!.toStringAsFixed(0)}m',
-                                style: TextStyle(color: Colors.white, fontSize: 12),
-                              ),
-                              if (currentSpeed > 0)
-                                Text(
-                                  'Vitesse: ${currentSpeed.toStringAsFixed(1)} km/h',
-                                  style: TextStyle(color: Colors.white, fontSize: 12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 20,
+                                  offset: Offset(0, 10),
                                 ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    
-                    // Carte d'information du parking en bas
-                    Positioned(
-                      bottom: 100,
-                      left: 12,
-                      right: 12,
-                      child: GestureDetector(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => info.ParkingInfoPage(
-                                parkingSpot: info.ParkingSpot.sample(),
-                              ),
+                              ],
                             ),
-                          );
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.85),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.3),
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
-                                blurRadius: 20,
-                                spreadRadius: 0,
-                                offset: const Offset(0, 4),
-                              ),
-                              BoxShadow(
-                                color: Colors.blue.withOpacity(0.1),
-                                blurRadius: 30,
-                                spreadRadius: -5,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Colors.white.withOpacity(0.9),
-                                    Colors.blue.shade50.withOpacity(0.3),
-                                  ],
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(18.0),
-                                child: Row(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Container(
-                                      width: 65,
-                                      height: 65,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(12),
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [
-                                            Colors.green.shade300,
-                                            Colors.green.shade500,
-                                          ],
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.green.withOpacity(0.2),
-                                            blurRadius: 8,
-                                            spreadRadius: 1,
-                                            offset: const Offset(0, 2),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: [Color(0xFF10B981), Color(0xFF059669)],
+                                            ),
+                                            borderRadius: BorderRadius.circular(12),
                                           ),
-                                        ],
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          'P',
+                                          child: Icon(Icons.gps_fixed_rounded, color: Colors.white, size: 20),
+                                        ),
+                                        SizedBox(width: 12),
+                                        Text(
+                                          'Position GPS en temps réel',
                                           style: TextStyle(
                                             color: Colors.white,
-                                            fontSize: 28,
                                             fontWeight: FontWeight.bold,
+                                            fontSize: 15,
                                             shadows: [
                                               Shadow(
-                                                color: Colors.black.withOpacity(0.2),
-                                                blurRadius: 2,
-                                                offset: const Offset(0, 1),
+                                                color: Colors.black.withOpacity(0.3),
+                                                offset: Offset(0, 1),
+                                                blurRadius: 3,
                                               ),
                                             ],
                                           ),
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 15),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            'Parking Habib Bourguiba',
-                                            style: TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.grey.shade800,
-                                              letterSpacing: -0.2,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            'Avenue Habib Bourguiba, Tunis',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.grey.shade600,
-                                              fontWeight: FontWeight.w400,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.orange.shade50,
-                                                  borderRadius: BorderRadius.circular(6),
-                                                  border: Border.all(
-                                                    color: Colors.orange.shade200,
-                                                    width: 0.5,
-                                                  ),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.star_rounded,
-                                                      color: Colors.orange.shade500,
-                                                      size: 14,
-                                                    ),
-                                                    const SizedBox(width: 2),
-                                                    Text(
-                                                      '4.2',
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: Colors.orange.shade700,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.blue.shade50,
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                    color: Colors.blue.shade200,
-                                                    width: 0.5,
-                                                  ),
-                                                ),
-                                                child: Text(
-                                                  '\$5/per hour',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: Colors.blue.shade700,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                Icons.directions_walk_rounded,
-                                                color: Colors.grey.shade500,
-                                                size: 14,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                'Distance: 3 min walk',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.grey.shade600,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                Icons.local_parking_rounded,
-                                                color: Colors.green.shade500,
-                                                size: 14,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                'Available: 8 slots',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.green.shade600,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    GestureDetector(
-                                      onTap: _navigateToVehicleSelection,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                            colors: [
-                                              Colors.orange.shade400,
-                                              Colors.orange.shade600,
-                                            ],
-                                          ),
-                                          borderRadius: BorderRadius.circular(25),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.orange.withOpacity(0.3),
-                                              blurRadius: 8,
-                                              spreadRadius: 0,
-                                              offset: const Offset(0, 3),
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Text(
-                                          'Book now',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.2,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    SizedBox(height: 12),
+                                    _buildGPSInfoRow(Icons.my_location_rounded, 'Latitude', '${currentLocation!.latitude!.toStringAsFixed(6)}'),
+                                    SizedBox(height: 6),
+                                    _buildGPSInfoRow(Icons.location_on_rounded, 'Longitude', '${currentLocation!.longitude!.toStringAsFixed(6)}'),
+                                    SizedBox(height: 6),
+                                    _buildGPSInfoRow(Icons.gps_fixed, 'Précision', '±${currentLocation!.accuracy!.toStringAsFixed(0)}m'),
+                                    if (currentSpeed > 0) ...[
+                                      SizedBox(height: 6),
+                                      _buildGPSInfoRow(Icons.speed_rounded, 'Vitesse', '${currentSpeed.toStringAsFixed(1)} km/h'),
+                                    ],
                                   ],
                                 ),
                               ),
                             ),
                           ),
-                        ),
                       ),
-                    ),
+                    
                     if (isLoadingRoute)
                       Positioned(
                         top: 16,
@@ -1991,114 +1838,250 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                       ),
                   ],
                 ),
+    bottomNavigationBar: _buildBottomBookingBar(),
     floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           // 🚗 BOUTON SYSTÈME DE REMORQUAGE
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.orange.withOpacity(0.4),
-                  blurRadius: 20,
-                  spreadRadius: 5,
+          _buildModernFAB(
+            heroTag: "towing",
+            icon: Icons.local_shipping_rounded,
+            gradientColors: [Color(0xFFFF6B35), Color(0xFFFF8C42)],
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const TowingSystemDemo(),
                 ),
-              ],
-            ),
-            child: FloatingActionButton(
-              heroTag: "towing",
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const TowingSystemDemo(),
-                  ),
-                );
-              },
-              backgroundColor: Colors.orange.shade600,
-              elevation: 8,
-              tooltip: 'Système de Remorquage',
-              child: const Icon(
-                Icons.local_shipping,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
+              );
+            },
+            tooltip: 'Remorquage',
           ),
           const SizedBox(height: 16),
-          // Bouton de test pour simuler le mouvement GPS (Chrome uniquement)
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: (isSimulating ? Colors.green : Colors.purple).withOpacity(0.3),
-                  blurRadius: 15,
-                  spreadRadius: 3,
-                ),
-              ],
-            ),
-            child: FloatingActionButton(
-              heroTag: "simulate",
-              onPressed: _simulateMovement,
-              backgroundColor: isSimulating ? Colors.green.shade600 : Colors.purple.shade600,
-              elevation: 8,
-              tooltip: isSimulating ? 'Arrêter simulation GPS' : 'Démarrer simulation GPS',
-              child: Icon(
-                isSimulating ? Icons.pause : Icons.navigation,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
+          
+          // 🧪 BOUTON SIMULATION GPS
+          _buildModernFAB(
+            heroTag: "simulate",
+            icon: isSimulating ? Icons.pause_rounded : Icons.navigation_rounded,
+            gradientColors: isSimulating 
+              ? [Color(0xFF10B981), Color(0xFF059669)]
+              : [Color(0xFF8B5CF6), Color(0xFF7C3AED)],
+            onPressed: _simulateMovement,
+            tooltip: isSimulating ? 'Arrêter' : 'Simuler GPS',
           ),
           const SizedBox(height: 16),
-          if (routePoints.isNotEmpty)
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.red.withOpacity(0.3),
-                    blurRadius: 15,
-                    spreadRadius: 3,
-                  ),
-                ],
-              ),
-              child: FloatingActionButton(
-                heroTag: "clear",
-                onPressed: _clearRoute,
-                backgroundColor: Colors.red.shade500,
-                elevation: 8,
-                child: const Icon(Icons.clear_all_rounded, color: Colors.white, size: 20),
-              ),
+          
+          // 🗑️ BOUTON CLEAR (conditionnel)
+          if (routePoints.isNotEmpty) ...[
+            _buildModernFAB(
+              heroTag: "clear",
+              icon: Icons.close_rounded,
+              gradientColors: [Color(0xFFEF4444), Color(0xFFDC2626)],
+              onPressed: _clearRoute,
+              tooltip: 'Effacer',
+              size: 52,
             ),
-          if (routePoints.isNotEmpty)
             const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: (followUserLocation ? Colors.green : Colors.blue).withOpacity(0.3),
-                  blurRadius: 15,
-                  spreadRadius: 3,
-                ),
-              ],
-            ),
-            child: FloatingActionButton(
-              heroTag: "location",
-              onPressed: _centerOnCurrentLocation,
-              backgroundColor: followUserLocation ? Colors.green.shade600 : Colors.blue.shade600,
-              elevation: 8,
-              child: Icon(
-                followUserLocation ? Icons.gps_fixed : Icons.gps_not_fixed,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
+          ],
+          
+          // � BOUTON LOCALISATION
+          _buildModernFAB(
+            heroTag: "location",
+            icon: followUserLocation ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
+            gradientColors: followUserLocation
+              ? [Color(0xFF10B981), Color(0xFF059669)]
+              : [Color(0xFF3B82F6), Color(0xFF2563EB)],
+            onPressed: _centerOnCurrentLocation,
+            tooltip: followUserLocation ? 'Suivi actif' : 'Centrer',
           ),
         ],
+      ),
+    );
+  }
+
+  // 🎨 Widget Barre de réservation en bas - Design Premium
+  Widget _buildBottomBookingBar() {
+    return Container(
+      height: 75,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.fromARGB(255, 245, 144, 2).withOpacity(0.95),
+            Color.fromARGB(255, 246, 183, 111).withOpacity(0.95),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Color.fromARGB(255, 245, 144, 2).withOpacity(0.4),
+            blurRadius: 20,
+            spreadRadius: 2,
+            offset: const Offset(0, -5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _navigateToVehicleSelection,
+          splashColor: Colors.white.withOpacity(0.3),
+          highlightColor: Colors.white.withOpacity(0.1),
+          child: AnimatedBuilder(
+            animation: _shimmerAnimation,
+            builder: (context, child) {
+              return Stack(
+                children: [
+                  // Contenu du bouton
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Texte et icône
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.event_seat_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text(
+                                  'RÉSERVER MAINTENANT',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                                Text(
+                                  'Trouvez votre place de parking',
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.9),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        // Flèche avec animation de mouvement
+                        AnimatedBuilder(
+                          animation: _arrowAnimation,
+                          builder: (context, child) {
+                            return Transform.translate(
+                              offset: Offset(_arrowAnimation.value, 0),
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: Colors.white,
+                                  size: 24,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Effet de brillance (shimmer) en gris
+                  Positioned.fill(
+                    child: ClipRect(
+                      child: Transform.translate(
+                        offset: Offset(_shimmerAnimation.value * MediaQuery.of(context).size.width, 0),
+                        child: Container(
+                          width: 100,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Colors.transparent,
+                                Colors.grey.withOpacity(0.3),
+                                Colors.white.withOpacity(0.5),
+                                Colors.grey.withOpacity(0.3),
+                                Colors.transparent,
+                              ],
+                              stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  // 🎨 Widget FAB Moderne
+  Widget _buildModernFAB({
+    required String heroTag,
+    required IconData icon,
+    required List<Color> gradientColors,
+    required VoidCallback onPressed,
+    required String tooltip,
+    double size = 56,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradientColors,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: gradientColors[0].withOpacity(0.4),
+            blurRadius: 20,
+            spreadRadius: 2,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: Colors.white.withOpacity(0.1),
+            blurRadius: 10,
+            spreadRadius: -5,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: FloatingActionButton(
+        heroTag: heroTag,
+        onPressed: onPressed,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        tooltip: tooltip,
+        child: Icon(
+          icon,
+          color: Colors.white,
+          size: size * 0.5,
+        ),
       ),
     );
   }
@@ -2110,5 +2093,42 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
 
   double _calculateTotalDuration() {
     return navigationSteps.fold(0.0, (sum, step) => sum + step.duration) / 60;
+  }
+
+  // 🎨 Widget pour afficher une ligne d'information GPS
+  Widget _buildGPSInfoRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.white.withOpacity(0.9), size: 16),
+        SizedBox(width: 8),
+        Text(
+          '$label:',
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.8),
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              shadows: [
+                Shadow(
+                  color: Colors.black.withOpacity(0.3),
+                  offset: Offset(0, 1),
+                  blurRadius: 2,
+                ),
+              ],
+            ),
+            textAlign: TextAlign.right,
+          ),
+        ),
+      ],
+    );
   }
 }
